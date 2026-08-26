@@ -75,5 +75,31 @@ Known issues: `supabase/seed.sql` still missing (D10); the app was not exercised
 Next: dump `seed.sql`; run the flow against the live project.
 
 ---
-Phase: 10–12 — Hardening, Documentation, Final verification
+Phase: 10 — Catalog seed
+Goal: Close D10's known issue — produce the missing `supabase/seed.sql`.
+Changes: Added `supabase/dump_catalog.sql` (generator) and the generated `supabase/seed.sql`
+(34 skills, 20 tags, 26 opportunities, 101 skill links / 35 required, 58 tag links, 40 sources).
+The generator reads the six catalog tables only, so it cannot emit user rows; ids are pinned for
+skills/tags/opportunities and link rows resolve parents by slug; every statement is
+`on conflict do nothing`. Chosen over `supabase db dump --data-only`, which dumps user tables too
+and emits COPY blocks with unstable row order.
+Commands executed: MCP `execute_sql` against the reference project (read-only) to emit the blocks;
+local PostgreSQL 16 scratch cluster with `auth.users` / `auth.uid()` / Supabase roles stubbed, to
+apply the migrations and the seed for real; `psql -f`; vitest against the seeded catalog.
+Tests (Verified):
+- Per-table md5 of every emitted block matches the reference project exactly (6/6 blocks).
+- All 4 migrations apply cleanly to an empty PostgreSQL 16 database.
+- Seed applies to that database: 34 / 20 / 26 / 101 (35 required) / 58 / 40 — matches Phase 4.
+- Idempotent: a second run inserts 0 rows and leaves counts unchanged.
+- Round-trip is exact: regenerating from the freshly seeded database reproduces the committed
+  `seed.sql` byte-for-byte, and its content md5s equal the reference project's.
+- `rankOpportunities` over the seeded catalog: 26 scored, range 45..84, ranking monotonic, no
+  out-of-range scores.
+Result: Verified.
+Known issues: the app itself still has not run against a live database (no anon key in the build
+environment), so sign-up → onboarding → matches remains Not tested end-to-end.
+Next: run the flow against the live project.
+
+---
+Phase: 11–12 — Hardening, Final verification
 Status: pending.

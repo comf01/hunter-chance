@@ -49,4 +49,5 @@ Format per decision: Decision · Alternatives · Why · Cost · How to change la
 
 ## D10 — Seed data is regenerated from the live project, not hand-maintained in the repo
 - Why: the catalog was seeded directly into the Supabase project; the canonical copy is the database.
-- How: `supabase db dump --data-only --schema public -f supabase/seed.sql` (see README). Commit the result.
+- How: `psql "$DATABASE_URL" -tAX -f supabase/dump_catalog.sql > supabase/seed.sql` (see README). Commit the result.
+- Why a generator instead of `supabase db dump --data-only`: a raw dump carries every public table — user rows included — and emits COPY blocks whose row order changes between dumps, making diffs unreadable. `dump_catalog.sql` selects the six catalog tables only, orders by slug, pins dictionary/opportunity ids, and resolves link rows by slug. Output is idempotent (`on conflict do nothing`) and stable: regenerating an unchanged catalog produces a byte-identical file.

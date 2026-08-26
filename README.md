@@ -30,7 +30,8 @@ src/
   middleware.ts session refresh + route guarding
 supabase/
   migrations/   reproducible schema (4 files)
-  seed.sql      catalog data (dump from the project — see below)
+  seed.sql      catalog data (generated — see below)
+  dump_catalog.sql  regenerates seed.sql from a live database
 tests/          vitest: matching, planning, validation
 docs/           decisions, schema, build log
 ```
@@ -68,10 +69,14 @@ supabase db push                 # applies supabase/migrations/* in order
 psql "$DATABASE_URL" -f supabase/seed.sql   # or paste seed.sql into the SQL editor
 npm run db:types                 # regenerate src/data/database.types.ts (edit the project id in package.json)
 ```
-Regenerating `seed.sql` from the reference project (catalog is curated in the DB, see decision D10):
+Regenerating `seed.sql` from the reference project (the catalog is curated in the DB, see decision D10):
 ```bash
-supabase db dump --data-only --schema public -f supabase/seed.sql
+psql "$DATABASE_URL" -tAX -f supabase/dump_catalog.sql > supabase/seed.sql
 ```
+`dump_catalog.sql` reads the six catalog tables only — it never touches user tables, so a dump
+taken from a project with real users cannot leak them. Rows are ordered by slug, so regenerating
+after a catalog edit produces a diff limited to what actually changed. `seed.sql` is re-runnable:
+every statement is `on conflict do nothing`.
 Auth: email + password. Supabase's "Confirm email" is on by default; for quick local testing you can disable it under Authentication → Providers → Email, or use a real inbox.
 
 ## Development
