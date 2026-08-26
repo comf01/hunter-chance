@@ -52,5 +52,28 @@ Known issues: `next build` + `tsc` not yet run; expect a first-build fix loop.
 Next: Push to GitHub → link Vercel → read build log → fix → repeat until green.
 
 ---
-Phase: 9–12 — Tests, Hardening, Documentation, Final verification
-Status: pending the first green build.
+Phase: 9 — First verification run
+Goal: Execute `npm run verify` for the first time (typecheck + tests + build) and run the app.
+Changes: `@supabase/ssr` 0.5.2 → 0.12.5; `package-lock.json` committed (the repo had no lockfile, so `^2.47.0` floated to supabase-js 2.112.4).
+Root cause of the 23 typecheck errors: `@supabase/ssr@0.5.2` type-imports `GenericSchema` from the deep path
+`@supabase/supabase-js/dist/module/lib/types`, which no longer exists after supabase-js restructured its dist.
+`skipLibCheck: true` silenced the broken import, so `createServerClient<Database>` lost its schema and every typed
+query/RPC collapsed to `never`. Isolated by comparing `createClient` (typed correctly) against `createServerClient`
+(collapsed) on the same `Database`. No application code needed changing.
+Commands executed: `npm install`; `npm run typecheck`; `npm test`; `npm run build`; `npx next start` + route probes.
+Tests (Verified):
+- vitest: 39/39 passed on the first run (matching 14, planning 18, validation 7) — passed before the fix too, since
+  the domain layer has no Supabase dependency.
+- `tsc --noEmit`: 23 errors before the upgrade, 0 after.
+- `next build`: compiled successfully; 9 routes + middleware (93.7 kB); shared JS 103 kB.
+- Missing env: `/` renders the explicit "التطبيق غير مهيأ" page naming both variables; no crash.
+- Route guard with env set, signed out: `/matches`, `/tracked`, `/onboarding`, `/plans/abc`, `/opportunities/foo`
+  all 307 → `/login?next=<path>`. Public `/`, `/login`, `/signup` → 200; unknown path → 404.
+Result: Verified — `npm run verify` is green.
+Known issues: `supabase/seed.sql` still missing (D10); the app was not exercised against a live database
+(no anon key in this environment), so sign-up → onboarding → matches is still Not tested end-to-end.
+Next: dump `seed.sql`; run the flow against the live project.
+
+---
+Phase: 10–12 — Hardening, Documentation, Final verification
+Status: pending.

@@ -13,7 +13,7 @@
     "db:types": "supabase gen types typescript --project-id hjqemzuzucekpytcnkhc --schema public > src/data/database.types.ts"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.5.2",
+    "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.47.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
