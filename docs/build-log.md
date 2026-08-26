@@ -129,6 +129,31 @@ Result: Verified.
 Known issues: —
 
 ---
+Phase: 11b — Independent re-verification
+Goal: Re-confirm every claim above from a clean state, without reusing earlier artifacts.
+Commands executed: `rm -rf node_modules .next`; `npm ci`; `npm run verify`; `npm audit`; fresh
+PostgreSQL 16 cluster (migrations + seed replay); RLS scenario as two authenticated users and anon.
+Tests (Verified):
+- `npm ci` from the committed lockfile resolves @supabase/ssr 0.12.5, supabase-js 2.112.4,
+  next 15.5.24, vitest 4.1.11, postcss 8.5.26 — one postcss copy in the tree, 0 vulnerabilities.
+  next still *declares* postcss 8.4.31; the override is what collapses it.
+- `npm run verify` green from that clean install: typecheck clean, 39/39, build succeeds.
+- The branch changes no file under `src/` — the ssr fix was purely a dependency resolution problem.
+- No credential is committed: the anon key, publishable key and service-role string appear nowhere
+  in the tree; `.env.example` still ships a placeholder.
+- Migrations + seed replay on a brand-new database: 34 / 20 / 26 / 101 (35 required) / 58 / 40, no
+  orphan link rows, every opportunity carries at least one skill and one source, and regenerating
+  from that database reproduces the committed `seed.sql` byte-for-byte.
+- RLS reproduced independently (Phase 4 was verified only against the live project). With the
+  platform's standard grants in place so RLS is the only barrier: owner A's RPC save writes
+  1 map / 2 skills / 2 interests; re-saving with fewer rows leaves 1 skill / 0 interests (atomic
+  replace, no accumulation); user B sees 0 of A's rows but all 26 opportunities; B's UPDATE and
+  DELETE against A's rows affect 0 rows and A's data is unchanged; `anon` sees 0 everywhere,
+  catalog included; an authenticated INSERT into `opportunities` is refused with
+  "new row violates row-level security policy".
+Result: Verified.
+
+---
 Phase: 12 — Final verification (live flow)
 Status: **Blocked — environment egress policy.** Running the app against the live project requires
 outbound HTTPS to `hjqemzuzucekpytcnkhc.supabase.co`, which this build environment's proxy refuses
