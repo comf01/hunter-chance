@@ -101,5 +101,38 @@ environment), so sign-up → onboarding → matches remains Not tested end-to-en
 Next: run the flow against the live project.
 
 ---
-Phase: 11–12 — Hardening, Final verification
-Status: pending.
+Phase: 11 — Dependency hardening
+Goal: Clear the 7 advisories `npm audit` reported (4 moderate, 2 high, 1 critical).
+Changes: vitest ^2.1.8 → ^4.1.11; postcss devDependency ^8.4.49 → ^8.5.26; added an npm
+`overrides` entry pinning postcss to ^8.5.26 for the whole tree.
+Two independent chains:
+- critical/moderate — vitest ≤3.2.5 (Vitest UI server can read and execute arbitrary files) plus
+  its vite/esbuild/vite-node dependencies. Dev-only, and this project never runs `vitest --ui`,
+  but the fix is a dev dependency bump with no config or test changes required.
+- high — postcss ≤8.5.22 (XSS via unescaped `</style>`; sourceMappingURL path traversal reading
+  arbitrary .map files). The repo's own postcss already resolved to a patched 8.5.26; the
+  vulnerable copy was `next/node_modules/postcss`, pinned by next 15.5.24 to exactly 8.4.31.
+  next 15.5.24 is the newest 15.x, so no patch exists in the 15 line — `npm audit fix --force`
+  wanted next@16.3.3, a framework major. The override keeps postcss inside the same major
+  (8.4.31 → 8.5.26) and avoids that upgrade; revisit when moving to Next 16 deliberately.
+Commands executed: `npm audit`; `npm audit --json`; `npm install`; `npm run verify`; `npx next start`
+plus asset probes.
+Tests (Verified):
+- `npm audit`: 7 vulnerabilities → **0**.
+- Only one postcss copy remains in the tree (8.5.26); the nested vulnerable copy is gone.
+- vitest 4.1.11: 39/39 tests pass, no changes needed to `vitest.config.ts` or the tests.
+- `tsc --noEmit` clean; `next build` succeeds; all 9 routes unchanged.
+- CSS pipeline genuinely runs under the overridden postcss: the built stylesheet serves 200 at
+  13,914 bytes and contains the expected Tailwind utilities; `/login` still renders `lang="ar"`
+  `dir="rtl"`; `/matches` still redirects 307 while signed out.
+Result: Verified.
+Known issues: —
+
+---
+Phase: 12 — Final verification (live flow)
+Status: **Blocked — environment egress policy.** Running the app against the live project requires
+outbound HTTPS to `hjqemzuzucekpytcnkhc.supabase.co`, which this build environment's proxy refuses
+at CONNECT with 403 (policy denial, recorded in the proxy status endpoint). The anon key is not the
+obstacle. Everything reachable without that host has been verified (Phases 9–11); sign-up →
+onboarding → matches → plan → tracking against a live database remains **Not tested** and needs a
+session whose egress policy allows the Supabase host, or a local `supabase start` stack.
